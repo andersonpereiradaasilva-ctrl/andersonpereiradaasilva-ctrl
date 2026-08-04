@@ -1,0 +1,1393 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Paletização de Caixas Desmontadas</title>
+
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0F2A4A">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Paletização">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<style>
+  :root{
+    --navy-deep:#0F2A4A;
+    --navy-blueprint:#12315A;
+    --grid-line: rgba(150,190,230,0.14);
+    --grid-line-strong: rgba(150,190,230,0.28);
+    --steel-bg:#E9ECEF;
+    --panel:#FFFFFF;
+    --panel-edge:#D6DCE2;
+    --ink:#16232F;
+    --ink-soft:#5B6B78;
+    --amber:#F2A93B;
+    --amber-deep:#C97F1E;
+    --amber-line:#FFD68A;
+    --danger:#D9534F;
+    --ok:#3D8B6A;
+    --wood:#8A6A47;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--steel-bg);
+    color:var(--ink);
+    font-family:'Barlow',sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .app{max-width:1180px;margin:0 auto;padding:22px 22px 60px;}
+
+  header.top{
+    display:flex;
+    align-items:flex-end;
+    justify-content:space-between;
+    gap:16px;
+    border-bottom:3px solid var(--navy-deep);
+    padding-bottom:14px;
+    margin-bottom:20px;
+  }
+  header.top .title-block h1{
+    font-family:'Barlow Condensed',sans-serif;
+    font-weight:700;
+    letter-spacing:0.02em;
+    font-size:34px;
+    margin:0;
+    color:var(--navy-deep);
+    text-transform:uppercase;
+  }
+  header.top .title-block p{
+    margin:4px 0 0;
+    color:var(--ink-soft);
+    font-size:14.5px;
+  }
+  header.top .badge{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11px;
+    color:var(--navy-deep);
+    background:var(--amber-line);
+    border:1px solid var(--amber-deep);
+    padding:5px 10px;
+    letter-spacing:0.05em;
+    white-space:nowrap;
+  }
+
+  .layout{
+    display:grid;
+    grid-template-columns:300px 1fr;
+    gap:18px;
+  }
+  @media (max-width:860px){
+    .layout{grid-template-columns:1fr;}
+  }
+
+  .panel{
+    background:var(--panel);
+    border:1px solid var(--panel-edge);
+    border-radius:2px;
+  }
+
+  /* ---------- Inputs ---------- */
+  .inputs{padding:18px 18px 8px;}
+  .group{margin-bottom:18px;}
+  .group h2{
+    font-family:'Barlow Condensed',sans-serif;
+    font-size:14px;
+    font-weight:700;
+    text-transform:uppercase;
+    letter-spacing:0.08em;
+    color:var(--navy-deep);
+    margin:0 0 8px;
+    padding-bottom:5px;
+    border-bottom:1px solid var(--panel-edge);
+  }
+  .field{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    margin-bottom:8px;
+  }
+  .field label{
+    font-size:13px;
+    color:var(--ink-soft);
+    flex:1;
+  }
+  .field input{
+    width:88px;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:13px;
+    padding:5px 6px;
+    border:1px solid #C7CFD6;
+    border-radius:2px;
+    text-align:right;
+    color:var(--ink);
+    background:#FCFCFA;
+  }
+  .field input:focus{
+    outline:none;
+    border-color:var(--amber-deep);
+    box-shadow:0 0 0 2px rgba(242,169,59,0.25);
+  }
+  .field .unit{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11px;
+    color:var(--ink-soft);
+    width:22px;
+  }
+  .orient-toggle{
+    display:flex;
+    gap:6px;
+    margin-top:2px;
+  }
+  .orient-toggle button{
+    flex:1;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11px;
+    padding:6px 4px;
+    border:1px solid #C7CFD6;
+    background:#FCFCFA;
+    color:var(--ink-soft);
+    cursor:pointer;
+    border-radius:2px;
+  }
+  .orient-toggle button.active{
+    background:var(--navy-deep);
+    border-color:var(--navy-deep);
+    color:#fff;
+  }
+
+  /* ---------- Banco de paletes ---------- */
+  .palete-row{
+    display:flex;
+    align-items:stretch;
+    gap:4px;
+    margin-bottom:4px;
+  }
+  .palete-select{
+    flex:1;
+    text-align:left;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11.5px;
+    padding:6px 8px;
+    border:1px solid #C7CFD6;
+    background:#FCFCFA;
+    color:var(--ink);
+    cursor:pointer;
+    border-radius:2px;
+  }
+  .palete-select:hover{
+    border-color:var(--amber-deep);
+    background:#FFF6E9;
+  }
+  .palete-select .palete-dims{
+    color:var(--ink-soft);
+    float:right;
+  }
+  .palete-del{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:14px;
+    line-height:1;
+    width:26px;
+    border:1px solid #C7CFD6;
+    background:#FCFCFA;
+    color:var(--danger);
+    cursor:pointer;
+    border-radius:2px;
+    white-space:nowrap;
+  }
+  .palete-del:hover{
+    background:var(--danger);
+    color:#fff;
+    border-color:var(--danger);
+  }
+  .palete-del.confirming{
+    width:auto;
+    padding:0 8px;
+    font-size:10.5px;
+    background:var(--danger);
+    color:#fff;
+    border-color:var(--danger);
+  }
+  .palete-empty{
+    font-size:11px;
+    color:var(--ink-soft);
+    font-family:'IBM Plex Mono',monospace;
+  }
+  #paleteListaBox{
+    scrollbar-width:thin;
+    scrollbar-color:#C7CFD6 #FCFCFA;
+  }
+  #paleteListaBox::-webkit-scrollbar{
+    width:6px;
+  }
+  #paleteListaBox::-webkit-scrollbar-track{
+    background:#FCFCFA;
+  }
+  #paleteListaBox::-webkit-scrollbar-thumb{
+    background:#C7CFD6;
+    border-radius:3px;
+  }
+  #paleteListaBox::-webkit-scrollbar-thumb:hover{
+    background:var(--amber-deep);
+  }
+
+  /* ---------- Diagram ---------- */
+  .diagram{
+    background:var(--navy-blueprint);
+    padding:16px 16px 10px;
+    position:relative;
+    overflow:hidden;
+  }
+  .diagram .dtitle{
+    font-family:'IBM Plex Mono',monospace;
+    color:var(--amber-line);
+    font-size:11px;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    margin-bottom:6px;
+  }
+  .export-btn{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:10.5px;
+    letter-spacing:0.03em;
+    text-transform:none;
+    color:var(--amber-line);
+    background:rgba(255,214,138,0.08);
+    border:1px solid rgba(255,214,138,0.4);
+    padding:3px 8px;
+    cursor:pointer;
+    border-radius:2px;
+    white-space:nowrap;
+  }
+  .export-btn:hover{
+    background:rgba(255,214,138,0.18);
+  }
+  .diagram svg{width:100%;height:auto;display:block;}
+  .warn-banner{
+    background:var(--danger);
+    color:#fff;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:12px;
+    padding:8px 12px;
+    margin:10px 0 0;
+    display:none;
+  }
+  .warn-banner.show{display:block;}
+
+  /* ---------- 3D viewport ---------- */
+  .diagram3d{
+    grid-column:2;
+    background:var(--navy-blueprint);
+    padding:16px 16px 10px;
+    position:relative;
+  }
+  .diagram3d .dtitle{
+    font-family:'IBM Plex Mono',monospace;
+    color:var(--amber-line);
+    font-size:11px;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    margin-bottom:6px;
+  }
+  .diagram3d .dtitle .hint{
+    color:rgba(255,214,138,0.55);
+    text-transform:none;
+    letter-spacing:0;
+  }
+  #three-container{
+    width:100%;
+    min-height:360px;
+    border:1px solid rgba(150,190,230,0.28);
+    cursor:grab;
+  }
+  #three-container:active{cursor:grabbing;}
+
+  /* ---------- Results ---------- */
+  .results{
+    grid-column:1 / -1;
+    padding:16px 18px 18px;
+    display:grid;
+    grid-template-columns:repeat(auto-fit, minmax(140px, 1fr));
+    gap:0;
+  }
+  @media (max-width:860px){
+    .results{grid-template-columns:repeat(2,1fr);}
+  }
+  .metric{
+    padding:8px 14px;
+    border-right:1px solid var(--panel-edge);
+  }
+  .metric:last-child{border-right:none;}
+  .metric .label{
+    font-size:10.5px;
+    text-transform:uppercase;
+    letter-spacing:0.06em;
+    color:var(--ink-soft);
+    margin-bottom:3px;
+  }
+  .metric .value{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:22px;
+    font-weight:600;
+    color:var(--navy-deep);
+    line-height:1.1;
+  }
+  .metric .value.small{font-size:15px;}
+  .metric .value.bad{color:var(--danger);}
+  .metric .value.good{color:var(--ok);}
+  .metric .sub{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:10.5px;
+    color:var(--ink-soft);
+    margin-top:2px;
+  }
+
+  footer.note{
+    margin-top:14px;
+    font-size:11.5px;
+    color:var(--ink-soft);
+    font-family:'IBM Plex Mono',monospace;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="top">
+    <div class="title-block">
+      <h1>Paletização de Caixas Desmontadas</h1>
+      <p>Digite as medidas internas da caixa e a onda — a peça (chapa dobrada) é calculada automaticamente</p>
+    </div>
+    <div class="badge">ARRANJO EM ESCALA · TOP VIEW</div>
+  </header>
+
+  <div class="layout">
+
+    <!-- INPUTS -->
+    <div class="panel inputs">
+      <div class="group">
+        <h2>Palete</h2>
+
+        <label style="font-size:12px; color:var(--ink-soft); display:block; margin-bottom:4px;">Banco de paletes</label>
+        <div id="paleteListaBox" style="margin-bottom:8px; max-height:180px; overflow-y:auto; padding-right:4px;"></div>
+        <div class="orient-toggle">
+          <button id="btnNovoPalete" type="button">+ Cadastrar palete</button>
+        </div>
+        <div id="novoPaleteForm" style="display:none; margin-top:8px; padding:8px; background:#F6F3EC; border:1px solid var(--panel-edge);">
+          <div class="field"><label>Nome</label><input type="text" id="npNome" placeholder="Ex: PBR 1200x1000" style="width:130px; text-align:left;"></div>
+          <div class="field"><label>Comprimento</label><input type="number" id="npL"><span class="unit">mm</span></div>
+          <div class="field"><label>Largura</label><input type="number" id="npW"><span class="unit">mm</span></div>
+          <div class="field"><label>Altura</label><input type="number" id="npH"><span class="unit">mm</span></div>
+          <div id="npError" style="display:none; color:var(--danger); font-size:11px; margin-top:4px;"></div>
+          <div class="orient-toggle" style="margin-top:6px;">
+            <button id="btnSalvarPalete" type="button">Salvar no banco</button>
+          </div>
+        </div>
+
+        <div style="margin-top:12px; padding-top:10px; border-top:1px dashed var(--panel-edge);">
+        <div class="field"><label>Comprimento</label><input type="number" id="palL" value="1200"><span class="unit">mm</span></div>
+        <div class="field"><label>Largura</label><input type="number" id="palW" value="1000"><span class="unit">mm</span></div>
+        <div class="field"><label>Altura do palete</label><input type="number" id="palH" value="150"><span class="unit">mm</span></div>
+        </div>
+      </div>
+
+      <div class="group">
+        <h2>Caixa</h2>
+        <div class="orient-toggle">
+          <button id="tipoNormal" class="active">Caixa Normal</button>
+          <button id="tipoCV">Corte e vinco (outros modelos)</button>
+        </div>
+
+        <div id="camposNormal" style="margin-top:8px;">
+          <div class="field"><label>Comprimento interno</label><input type="number" id="innerL" value="350"><span class="unit">mm</span></div>
+          <div class="field"><label>Largura interna</label><input type="number" id="innerW" value="250"><span class="unit">mm</span></div>
+          <div class="field"><label>Altura interna</label><input type="number" id="innerH" value="200"><span class="unit">mm</span></div>
+        </div>
+
+        <div id="camposCV" style="display:none; margin-top:8px;">
+          <div class="field"><label>Largura da chapa</label><input type="number" id="cvW" value="460"><span class="unit">mm</span></div>
+          <div class="field"><label>Comprimento da chapa</label><input type="number" id="cvL" value="606"><span class="unit">mm</span></div>
+          <div class="orient-toggle" style="margin-top:6px;">
+            <button id="btnSomaEspessura">Peça dobrada (2× espessura)</button>
+          </div>
+        </div>
+
+        <div class="field" style="margin-top:8px;"><label>Peças na altura</label><input type="number" id="piecesHeight" value="20" min="1"></div>
+        <div style="margin-top:6px;">
+          <label style="font-size:12px; color:var(--ink-soft); display:block; margin-bottom:4px;">Tipo de onda</label>
+          <div class="orient-toggle">
+            <button id="ondaE">E</button>
+            <button id="ondaB" class="active">B</button>
+            <button id="ondaC">C</button>
+            <button id="ondaBC">BC</button>
+          </div>
+        </div>
+        <div id="pecaInfo" style="margin-top:10px; padding:8px; background:#F6F3EC; border:1px solid var(--panel-edge); font-family:'IBM Plex Mono',monospace; font-size:11.5px; color:var(--ink-soft); line-height:1.6;"></div>
+      </div>
+
+      <div class="group">
+        <h2>Limites de carga</h2>
+        <div class="field"><label>Altura máx. total</label><input type="number" id="maxH" value="1800"><span class="unit">mm</span></div>
+      </div>
+
+      <div class="group">
+        <h2>Orientação da camada</h2>
+        <div class="orient-toggle">
+          <button id="btnAuto" class="active">Automática</button>
+          <button id="btnA">A</button>
+          <button id="btnB">B (90°)</button>
+        </div>
+        <div class="orient-toggle" style="margin-top:6px;">
+          <button id="btnRotate">↻ Girar arranjo 90°</button>
+        </div>
+      </div>
+
+      <div class="group">
+        <h2>Arranjo por camada</h2>
+        <div class="orient-toggle">
+          <button id="btnManual">Digitar arranjo manual</button>
+        </div>
+        <div id="manualFields" style="display:none; margin-top:8px;">
+          <div class="field"><label>Colunas (compr. palete)</label><input type="number" id="manualCols" value="3" min="0"></div>
+          <div class="field"><label>Linhas (larg. palete)</label><input type="number" id="manualRows" value="3" min="0"></div>
+        </div>
+      </div>
+
+      <div class="group">
+        <h2>Fita de arquear</h2>
+        <div class="orient-toggle">
+          <button id="btnStraps">Mostrar fitas de arquear</button>
+        </div>
+        <div id="strapFields" style="display:none; margin-top:8px;">
+          <div class="field"><label>Número de fitas</label><input type="number" id="strapCount" value="2" min="1"></div>
+          <div class="orient-toggle" style="margin-top:6px;">
+            <button id="btnStrapL" class="active">Sentido comprimento</button>
+            <button id="btnStrapW">Sentido largura</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DIAGRAM -->
+    <div class="panel diagram">
+      <div class="dtitle"><span id="dtitleLeft">VISTA SUPERIOR — CAMADA 1</span><button class="export-btn" id="btnExportTop">⬇ Exportar PNG</button></div>
+      <svg id="svgTop" viewBox="0 0 640 420"></svg>
+      <div class="warn-banner" id="warnBox">A peça é maior que o palete nesta orientação.</div>
+    </div>
+
+    <!-- 3D VIEW -->
+    <div class="panel diagram3d">
+      <div class="dtitle"><span>Visualização 3D — Carga completa</span><span class="hint">arraste para girar · scroll para zoom</span><button class="export-btn" id="btnExport3D">⬇ Exportar PNG</button></div>
+      <div id="three-container"></div>
+    </div>
+
+    <!-- RESULTS -->
+    <div class="panel results" id="results"></div>
+
+  </div>
+
+  <footer class="note">Peça (caixa desmontada) calculada a partir das medidas internas + tipo de onda. Arranjo sempre centralizado no palete. Cálculo por camada simples (sem amarração/interlocking). Valores arredondados para baixo (número inteiro de peças/camadas).</footer>
+
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const ids = ['palL','palW','palH','innerL','innerW','innerH','cvW','cvL','piecesHeight','maxH'];
+let orientMode = 'auto'; // auto | A | B
+const centerMode = true; // arranjo sempre centralizado no palete
+let manualMode = false;
+let strapsOn = false;
+let strapDir = 'L'; // L = sentido comprimento | W = sentido largura
+let onda = 'b'; // e | b | c | bc
+let tipoCaixa = 'normal'; // normal | cv (corte e vinco)
+let somaEspessura = false; // no modo corte e vinco: false = 1× espessura/peça, true = 2× (peça dobrada)
+
+// Folgas (mm) usadas no cálculo da chapa — extraídas da planilha de referência
+const ALLOW1 = {b:2, c:3, bc:5, e:1};   // paineis C7/C17 (meia largura)
+const ALLOW2 = {b:6, c:8, bc:14, e:4};  // painel C11 (altura)
+const ALLOW3 = {b:3, c:4, bc:7, e:2};   // paineis I21/M21 (comprimento/largura)
+const THICK  = {b:3, c:4, bc:7, e:2};   // espessura de 1 camada de onda (mm)
+
+// ================= BANCO DE PALETES =================
+const PALETE_DB_KEY = 'calc_paletizacao_paletes_db_v1';
+
+function loadPaletesDB(){
+  try{
+    const raw = localStorage.getItem(PALETE_DB_KEY);
+    if(raw){
+      const parsed = JSON.parse(raw);
+      if(Array.isArray(parsed)) return parsed;
+    }
+  }catch(e){ /* localStorage indisponível — segue só em memória */ }
+  const seed = [
+    {id:'pbr',  nome:'PBR 1200×1000',    L:1200, W:1000, H:150},
+    {id:'euro', nome:'Europeu 1200×800', L:1200, W:800,  H:144},
+  ];
+  savePaletesDB(seed);
+  return seed;
+}
+
+function savePaletesDB(list){
+  try{ localStorage.setItem(PALETE_DB_KEY, JSON.stringify(list)); }catch(e){ /* ignora se bloqueado */ }
+}
+
+let paletesDB = loadPaletesDB();
+
+function renderPaletesDB(){
+  const box = $('paleteListaBox');
+  if(paletesDB.length===0){
+    box.innerHTML = '<div class="palete-empty">Nenhum palete cadastrado ainda.</div>';
+    return;
+  }
+  box.innerHTML = paletesDB.map((p,i) => `
+    <div class="palete-row">
+      <button class="palete-select" data-i="${i}" type="button">${p.nome} <span class="palete-dims">${p.L}×${p.W}×${p.H}</span></button>
+      <button class="palete-del" data-i="${i}" type="button" title="Excluir do banco">×</button>
+    </div>
+  `).join('');
+  box.querySelectorAll('.palete-select').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const p = paletesDB[+btn.dataset.i];
+      $('palL').value = p.L;
+      $('palW').value = p.W;
+      $('palH').value = p.H;
+      calc();
+    });
+  });
+  box.querySelectorAll('.palete-del').forEach(btn=>{
+    btn.addEventListener('click', (e)=>{
+      e.stopPropagation();
+      const i = +btn.dataset.i;
+      if(btn.dataset.confirm !== '1'){
+        // primeiro clique: pede confirmação inline (sem usar confirm() nativo,
+        // que pode ficar bloqueado em algumas visualizações/preview)
+        btn.dataset.confirm = '1';
+        btn.textContent = 'Excluir?';
+        btn.classList.add('confirming');
+        btn.title = 'Clique de novo para confirmar a exclusão';
+        setTimeout(()=>{
+          if(btn.dataset.confirm==='1' && btn.isConnected){
+            btn.dataset.confirm = '0';
+            btn.textContent = '×';
+            btn.classList.remove('confirming');
+            btn.title = 'Excluir do banco';
+          }
+        }, 3000);
+        return;
+      }
+      paletesDB.splice(i,1);
+      savePaletesDB(paletesDB);
+      renderPaletesDB();
+    });
+  });
+}
+
+$('btnNovoPalete').addEventListener('click', ()=>{
+  const form = $('novoPaleteForm');
+  const opening = (form.style.display==='none' || !form.style.display);
+  form.style.display = opening ? 'block' : 'none';
+  if(opening) $('npError').style.display = 'none';
+});
+
+$('btnSalvarPalete').addEventListener('click', ()=>{
+  const nome = $('npNome').value.trim();
+  const L = parseFloat($('npL').value)||0;
+  const W = parseFloat($('npW').value)||0;
+  const H = parseFloat($('npH').value)||0;
+  const errBox = $('npError');
+  if(!nome || L<=0 || W<=0 || H<=0){
+    errBox.textContent = 'Preencha o nome e as três medidas (maiores que zero) antes de salvar.';
+    errBox.style.display = 'block';
+    return;
+  }
+  errBox.style.display = 'none';
+  paletesDB.push({id: Date.now().toString(36), nome, L, W, H});
+  savePaletesDB(paletesDB);
+  renderPaletesDB();
+  $('npNome').value = ''; $('npL').value = ''; $('npW').value = ''; $('npH').value = '';
+  $('novoPaleteForm').style.display = 'none';
+});
+
+renderPaletesDB();
+
+ids.forEach(id => $(id).addEventListener('input', calc));
+$('manualCols').addEventListener('input', calc);
+$('manualRows').addEventListener('input', calc);
+$('strapCount').addEventListener('input', calc);
+$('btnAuto').addEventListener('click', ()=>setOrient('auto'));
+$('btnA').addEventListener('click', ()=>setOrient('A'));
+$('btnB').addEventListener('click', ()=>setOrient('B'));
+$('btnRotate').addEventListener('click', rotateArrangement);
+['ondaE','ondaB','ondaC','ondaBC'].forEach(id=>{
+  $(id).addEventListener('click', ()=>{
+    onda = id.replace('onda','').toLowerCase();
+    ['ondaE','ondaB','ondaC','ondaBC'].forEach(b=>$(b).classList.remove('active'));
+    $(id).classList.add('active');
+    calc();
+  });
+});
+$('tipoNormal').addEventListener('click', ()=>{
+  tipoCaixa = 'normal';
+  $('tipoNormal').classList.add('active');
+  $('tipoCV').classList.remove('active');
+  $('camposNormal').style.display = 'block';
+  $('camposCV').style.display = 'none';
+  calc();
+});
+$('tipoCV').addEventListener('click', ()=>{
+  tipoCaixa = 'cv';
+  $('tipoCV').classList.add('active');
+  $('tipoNormal').classList.remove('active');
+  $('camposNormal').style.display = 'none';
+  $('camposCV').style.display = 'block';
+  calc();
+});
+$('btnSomaEspessura').addEventListener('click', ()=>{
+  somaEspessura = !somaEspessura;
+  $('btnSomaEspessura').classList.toggle('active', somaEspessura);
+  calc();
+});
+$('btnManual').addEventListener('click', ()=>{
+  manualMode = !manualMode;
+  $('btnManual').classList.toggle('active', manualMode);
+  $('manualFields').style.display = manualMode ? 'block' : 'none';
+  if(manualMode){
+    // prefill with the current auto-fit arrangement so the user tweaks from there
+    $('manualCols').value = lastAutoCols;
+    $('manualRows').value = lastAutoRows;
+  }
+  calc();
+});
+$('btnStraps').addEventListener('click', ()=>{
+  strapsOn = !strapsOn;
+  $('btnStraps').classList.toggle('active', strapsOn);
+  $('strapFields').style.display = strapsOn ? 'block' : 'none';
+  calc();
+});
+$('btnStrapL').addEventListener('click', ()=>{
+  strapDir = 'L';
+  $('btnStrapL').classList.add('active');
+  $('btnStrapW').classList.remove('active');
+  calc();
+});
+$('btnStrapW').addEventListener('click', ()=>{
+  strapDir = 'W';
+  $('btnStrapW').classList.add('active');
+  $('btnStrapL').classList.remove('active');
+  calc();
+});
+
+function setOrient(mode){
+  orientMode = mode;
+  ['btnAuto','btnA','btnB'].forEach(b=>$(b).classList.remove('active'));
+  if(mode==='auto') $('btnAuto').classList.add('active');
+  if(mode==='A') $('btnA').classList.add('active');
+  if(mode==='B') $('btnB').classList.add('active');
+  calc();
+}
+
+function rotateArrangement(){
+  // rotating the whole layer 90°: the box dimension that ran along the
+  // pallet length now runs along the width (and vice-versa), so we flip
+  // the orientation AND swap the column/row counts together.
+  const newOrient = lastChosen === 'A' ? 'B' : 'A';
+  orientMode = newOrient;
+  ['btnAuto','btnA','btnB'].forEach(b=>$(b).classList.remove('active'));
+  $(newOrient==='A' ? 'btnA' : 'btnB').classList.add('active');
+
+  if(manualMode){
+    const c = $('manualCols').value;
+    const r = $('manualRows').value;
+    $('manualCols').value = r;
+    $('manualRows').value = c;
+  }
+  calc();
+}
+
+function num(id){ return parseFloat($(id).value) || 0; }
+
+let lastAutoCols = 0, lastAutoRows = 0;
+let lastChosen = 'A';
+let lastDiagramArgs = [];
+
+function calc(){
+  const palL = num('palL'), palW = num('palW'), palH = num('palH');
+  const pieces = Math.max(1, Math.round(num('piecesHeight')));
+  const maxH = num('maxH');
+  const t = THICK[onda];
+
+  let pecaLargura, pecaComprimento, pecaAltura, infoLine;
+
+  if(tipoCaixa === 'cv'){
+    // Corte e vinco: a chapa já vem pronta (largura/comprimento digitados
+    // direto). Por padrão empilha sem dobra (1 espessura/peça); com "Peça
+    // dobrada" ligado, multiplica 2× igual à caixa normal.
+    pecaLargura = num('cvW');
+    pecaComprimento = num('cvL');
+    const mult = somaEspessura ? 2 : 1;
+    pecaAltura = pieces * mult * t;
+    infoLine = `(corte e vinco, ${pieces} peça${pieces===1?'':'s'}, onda ${onda.toUpperCase()} · ${mult}× espessura/peça)`;
+  } else {
+    // Caixa Normal: peça calculada a partir das medidas
+    // internas da caixa — a chapa dobra ao meio, então 2 espessuras/peça
+    const innerL = num('innerL'), innerW = num('innerW'), innerH = num('innerH');
+    const a1 = ALLOW1[onda], a2 = ALLOW2[onda], a3 = ALLOW3[onda];
+    pecaLargura = 2*a1 + innerW + a2 + innerH;   // = C7+C11+C17
+    pecaComprimento = 2*a3 + innerL + innerW;    // = I21+M21
+    pecaAltura = pieces * 2 * t;                 // N peças, 2 espessuras cada
+    infoLine = `(compr. × larg. × alt., ${pieces} peça${pieces===1?'':'s'}, onda ${onda.toUpperCase()} · 2 espessuras/peça)`;
+  }
+
+  $('pecaInfo').innerHTML =
+    `Peça calculada:<br>` +
+    `<b>${pecaComprimento.toFixed(1)} × ${pecaLargura.toFixed(1)} × ${pecaAltura.toFixed(1)} mm</b><br>` +
+    infoLine;
+
+  const boxL = pecaComprimento, boxW = pecaLargura, boxH = pecaAltura;
+
+  let colsA=0, rowsA=0, colsB=0, rowsB=0, countA=0, countB=0;
+  if(boxL>0 && boxW>0){
+    colsA = Math.floor(palL/boxL); rowsA = Math.floor(palW/boxW); countA = colsA*rowsA;
+    colsB = Math.floor(palL/boxW); rowsB = Math.floor(palW/boxL); countB = colsB*rowsB;
+  }
+
+  let chosen;
+  if(orientMode==='A') chosen='A';
+  else if(orientMode==='B') chosen='B';
+  else chosen = countB>countA ? 'B' : 'A';
+
+  const unitL = chosen==='A'?boxL:boxW;
+  const unitW = chosen==='A'?boxW:boxL;
+
+  // keep track of the auto-fit arrangement so "Manual" can prefill from it
+  lastAutoCols = chosen==='A'?colsA:colsB;
+  lastAutoRows = chosen==='A'?rowsA:rowsB;
+  lastChosen = chosen;
+
+  let cols, rows;
+  if(manualMode){
+    cols = Math.max(0, Math.round(num('manualCols')));
+    rows = Math.max(0, Math.round(num('manualRows')));
+  } else {
+    cols = lastAutoCols;
+    rows = lastAutoRows;
+  }
+  const boxesPerLayer = cols*rows;
+
+  const noFit = boxesPerLayer===0;
+  $('warnBox').classList.toggle('show', noFit);
+
+  // overhang actually produced by the chosen arrangement (per side, if centered)
+  const overL = Math.max(0, cols*unitL - palL);
+  const overW = Math.max(0, rows*unitW - palW);
+
+  // layers by height (sem limite de peso neste modelo)
+  const usableH = Math.max(0, maxH - palH);
+  const layers = noFit ? 0 : (boxH>0 ? Math.floor(usableH/boxH) : 0);
+
+  const totalBoxes = boxesPerLayer*layers;
+  const totalHeight = palH + layers*boxH;
+  const areaEff = (palL>0 && palW>0) ? (boxesPerLayer*unitL*unitW)/(palL*palW)*100 : 0;
+
+  lastDiagramArgs = [palL, palW, cols, rows, unitL, unitW, layers, palH, totalHeight, maxH, centerMode, strapsOn, num('strapCount'), strapDir, boxH];
+  drawDiagram(...lastDiagramArgs, false);
+  renderResults({chosen, boxesPerLayer, layers, totalBoxes, totalHeight, maxH, areaEff, noFit, overL, overW, pecaComprimento, pecaLargura, pecaAltura});
+  update3D(palL, palW, palH, unitL, unitW, boxH, cols, rows, layers, centerMode, strapsOn, num('strapCount'), strapDir);
+}
+
+function drawDiagram(palL, palW, cols, rows, unitL, unitW, layers, palH, totalHeight, maxH, centerMode, strapsOn, strapCount, strapDir, pecaH, light){
+  const svg = $('svgTop');
+  const W = 640, H = 420;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = '';
+
+  const T = light ? {
+    bg:'#FFFFFF', grid:'rgba(20,40,70,0.08)', pallet:'rgba(20,40,70,0.55)',
+    dim:'#12315A', margin:'#1F8F76', over:'#C0392B',
+    strapGlow:'rgba(46,158,79,0.18)', strap:'#2E9E4F', caption:'#42607D'
+  } : {
+    bg:'#12315A', grid:'rgba(150,190,230,0.10)', pallet:'rgba(150,190,230,0.55)',
+    dim:'#FFD68A', margin:'#7FD1C0', over:'#D9534F',
+    strapGlow:'rgba(46,158,79,0.30)', strap:'#2E9E4F', caption:'#B9CBE0'
+  };
+
+  const ns = 'http://www.w3.org/2000/svg';
+  const el = (tag, attrs) => {
+    const e = document.createElementNS(ns, tag);
+    for(const k in attrs) e.setAttribute(k, attrs[k]);
+    return e;
+  };
+
+  svg.appendChild(el('rect',{x:0,y:0,width:W,height:H,fill:T.bg}));
+
+  // Layout: top-view on left ~380px, side stack on right ~180px
+  const padL = 70, padT = 40;
+  const availW = 340, availH = 260;
+  const scale = palL>0 && palW>0 ? Math.min(availW/palL, availH/palW) : 0;
+  const drawW = palL*scale, drawH = palW*scale;
+
+  // grid background (blueprint paper)
+  const gridGroup = el('g', {});
+  for(let x=0; x<=W; x+=20){
+    gridGroup.appendChild(el('line',{x1:x,y1:0,x2:x,y2:H,stroke:T.grid,'stroke-width':1}));
+  }
+  for(let y=0; y<=H; y+=20){
+    gridGroup.appendChild(el('line',{x1:0,y1:y,x2:W,y2:y,stroke:T.grid,'stroke-width':1}));
+  }
+  svg.appendChild(gridGroup);
+
+  // pallet outline
+  svg.appendChild(el('rect',{x:padL,y:padT,width:drawW,height:drawH,fill:'none',stroke:T.pallet,'stroke-width':1.5,'stroke-dasharray':'4 3'}));
+
+  // boxes (optionally centered, distributing leftover/overhang pallet space evenly)
+  const usedLmm = cols*unitL, usedWmm = rows*unitW;
+  const diffLmm = palL - usedLmm; // positive = leftover space, negative = overhang
+  const diffWmm = palW - usedWmm;
+  const offXmm = centerMode ? diffLmm/2 : 0;
+  const offYmm = centerMode ? diffWmm/2 : 0;
+  const gridOriginX = padL + offXmm*scale;
+  const gridOriginY = padT + offYmm*scale;
+  const marginLmm = Math.max(0, diffLmm);
+  const marginWmm = Math.max(0, diffWmm);
+
+  if(cols>0 && rows>0){
+    const bw = unitL*scale, bh = unitW*scale;
+    const gap = 2;
+    const palX0 = padL, palX1 = padL+drawW, palY0 = padT, palY1 = padT+drawH;
+    for(let r=0;r<rows;r++){
+      for(let c=0;c<cols;c++){
+        const x = gridOriginX + c*bw, y = gridOriginY + r*bh;
+        const overhangs = (x < palX0-0.5) || (x+bw > palX1+0.5) || (y < palY0-0.5) || (y+bh > palY1+0.5);
+        const g = el('g',{});
+        const rect = el('rect',{x:x+gap/2,y:y+gap/2,width:bw-gap,height:bh-gap,
+          fill: overhangs ? '#F2A93B' : '#F2A93B',
+          stroke: overhangs ? '#D9534F' : '#C97F1E',
+          'stroke-width': overhangs ? 1.6 : 1,
+          'stroke-dasharray': overhangs ? '3 2' : 'none',
+          rx:1});
+        g.appendChild(rect);
+        // subtle top-left highlight
+        const hl = el('rect',{x:x+gap/2,y:y+gap/2,width:bw-gap,height:(bh-gap)*0.28,fill:'rgba(255,255,255,0.18)'});
+        g.appendChild(hl);
+        svg.appendChild(g);
+      }
+    }
+  }
+
+  // margin (overhang) indicators when centered
+  if(centerMode && cols>0 && rows>0){
+    const usedWpx = usedLmm*scale, usedHpx = usedWmm*scale;
+    const marginColor = T.margin;
+    // left margin
+    if(offXmm>0.5){
+      const mx = padL + (offXmm*scale)/2;
+      svg.appendChild(el('line',{x1:padL,y1:gridOriginY+usedHpx/2,x2:gridOriginX,y2:gridOriginY+usedHpx/2,stroke:marginColor,'stroke-width':1,'stroke-dasharray':'2 2'}));
+      const lbl = el('text',{x:mx,y:gridOriginY+usedHpx/2-4,fill:marginColor,'font-family':'IBM Plex Mono, monospace','font-size':'9.5','text-anchor':'middle'});
+      lbl.textContent = `${Math.round(offXmm)}`;
+      svg.appendChild(lbl);
+    }
+    // right margin
+    if(offXmm>0.5){
+      const rx1 = gridOriginX+usedWpx, rx2 = padL+drawW;
+      const mx = (rx1+rx2)/2;
+      svg.appendChild(el('line',{x1:rx1,y1:gridOriginY+usedHpx/2,x2:rx2,y2:gridOriginY+usedHpx/2,stroke:marginColor,'stroke-width':1,'stroke-dasharray':'2 2'}));
+      const lbl = el('text',{x:mx,y:gridOriginY+usedHpx/2-4,fill:marginColor,'font-family':'IBM Plex Mono, monospace','font-size':'9.5','text-anchor':'middle'});
+      lbl.textContent = `${Math.round(offXmm)}`;
+      svg.appendChild(lbl);
+    }
+    // top margin
+    if(offYmm>0.5){
+      const my = padT + (offYmm*scale)/2;
+      svg.appendChild(el('line',{x1:gridOriginX+usedWpx/2,y1:padT,x2:gridOriginX+usedWpx/2,y2:gridOriginY,stroke:marginColor,'stroke-width':1,'stroke-dasharray':'2 2'}));
+      const lbl = el('text',{x:gridOriginX+usedWpx/2+14,y:my+3,fill:marginColor,'font-family':'IBM Plex Mono, monospace','font-size':'9.5','text-anchor':'start'});
+      lbl.textContent = `${Math.round(offYmm)}`;
+      svg.appendChild(lbl);
+    }
+    // bottom margin
+    if(offYmm>0.5){
+      const ry1 = gridOriginY+usedHpx, ry2 = padT+drawH;
+      const my = (ry1+ry2)/2;
+      svg.appendChild(el('line',{x1:gridOriginX+usedWpx/2,y1:ry1,x2:gridOriginX+usedWpx/2,y2:ry2,stroke:marginColor,'stroke-width':1,'stroke-dasharray':'2 2'}));
+      const lbl = el('text',{x:gridOriginX+usedWpx/2+14,y:my+3,fill:marginColor,'font-family':'IBM Plex Mono, monospace','font-size':'9.5','text-anchor':'start'});
+      lbl.textContent = `${Math.round(offYmm)}`;
+      svg.appendChild(lbl);
+    }
+  }
+
+  // overhang (transbordo) indicators — box extends beyond pallet edge
+  if(cols>0 && rows>0 && (diffLmm<-0.5 || diffWmm<-0.5)){
+    const usedWpx2 = usedLmm*scale, usedHpx2 = usedWmm*scale;
+    const overColor = T.over;
+    const midY = gridOriginY + usedHpx2/2;
+    const midX = gridOriginX + usedWpx2/2;
+    if(diffLmm<-0.5){
+      const overEachSide = Math.abs(offXmm); // per side when centered, else full amount on the right
+      const x0 = Math.min(gridOriginX, padL);
+      const x1 = padL;
+      const x2 = Math.max(gridOriginX+usedWpx2, padL+drawW);
+      const x3 = padL+drawW;
+      if(centerMode){
+        svg.appendChild(el('line',{x1:x0,y1:midY,x2:x1,y2:midY,stroke:overColor,'stroke-width':1.4,'stroke-dasharray':'3 2'}));
+        const lblL = el('text',{x:(x0+x1)/2,y:midY-4,fill:overColor,'font-family':'IBM Plex Mono, monospace','font-size':'9.5','text-anchor':'middle'});
+        lblL.textContent = `+${Math.round(overEachSide)}`;
+        svg.appendChild(lblL);
+      }
+      svg.appendChild(el('line',{x1:x3,y1:midY,x2:x2,y2:midY,stroke:overColor,'stroke-width':1.4,'stroke-dasharray':'3 2'}));
+      const lblR = el('text',{x:(x2+x3)/2,y:midY-4,fill:overColor,'font-family':'IBM Plex Mono, monospace','font-size':'9.5','text-anchor':'middle'});
+      lblR.textContent = `+${Math.round(centerMode?overEachSide:Math.abs(diffLmm))}`;
+      svg.appendChild(lblR);
+    }
+    if(diffWmm<-0.5){
+      const overEachSideW = Math.abs(offYmm);
+      const y0 = Math.min(gridOriginY, padT);
+      const y1 = padT;
+      const y2 = Math.max(gridOriginY+usedHpx2, padT+drawH);
+      const y3 = padT+drawH;
+      if(centerMode){
+        svg.appendChild(el('line',{x1:midX,y1:y0,x2:midX,y2:y1,stroke:overColor,'stroke-width':1.4,'stroke-dasharray':'3 2'}));
+        const lblT = el('text',{x:midX+14,y:(y0+y1)/2+3,fill:overColor,'font-family':'IBM Plex Mono, monospace','font-size':'9.5','text-anchor':'start'});
+        lblT.textContent = `+${Math.round(overEachSideW)}`;
+        svg.appendChild(lblT);
+      }
+      svg.appendChild(el('line',{x1:midX,y1:y3,x2:midX,y2:y2,stroke:overColor,'stroke-width':1.4,'stroke-dasharray':'3 2'}));
+      const lblB = el('text',{x:midX+14,y:(y2+y3)/2+3,fill:overColor,'font-family':'IBM Plex Mono, monospace','font-size':'9.5','text-anchor':'start'});
+      lblB.textContent = `+${Math.round(centerMode?overEachSideW:Math.abs(diffWmm))}`;
+      svg.appendChild(lblB);
+    }
+  }
+
+  // dimension line - top (length)
+  const dimY = padT - 18;
+  svg.appendChild(el('line',{x1:padL,y1:dimY,x2:padL+drawW,y2:dimY,stroke:T.dim,'stroke-width':1}));
+  svg.appendChild(el('line',{x1:padL,y1:dimY-4,x2:padL,y2:dimY+4,stroke:T.dim,'stroke-width':1}));
+  svg.appendChild(el('line',{x1:padL+drawW,y1:dimY-4,x2:padL+drawW,y2:dimY+4,stroke:T.dim,'stroke-width':1}));
+  const tL = el('text',{x:padL+drawW/2,y:dimY-6,fill:T.dim,'font-family':'IBM Plex Mono, monospace','font-size':'11','text-anchor':'middle'});
+  tL.textContent = `${palL} mm`;
+  svg.appendChild(tL);
+
+  // dimension line - left (width)
+  const dimX = padL - 18;
+  svg.appendChild(el('line',{x1:dimX,y1:padT,x2:dimX,y2:padT+drawH,stroke:T.dim,'stroke-width':1}));
+  svg.appendChild(el('line',{x1:dimX-4,y1:padT,x2:dimX+4,y2:padT,stroke:T.dim,'stroke-width':1}));
+  svg.appendChild(el('line',{x1:dimX-4,y1:padT+drawH,x2:dimX+4,y2:padT+drawH,stroke:T.dim,'stroke-width':1}));
+  const tW = el('text',{x:dimX-8,y:padT+drawH/2,fill:T.dim,'font-family':'IBM Plex Mono, monospace','font-size':'11','text-anchor':'middle','transform':`rotate(-90 ${dimX-8} ${padT+drawH/2})`});
+  tW.textContent = `${palW} mm`;
+  svg.appendChild(tW);
+
+  // box dimension label inside first box (if fits)
+  if(cols>0 && rows>0){
+    const bw = unitL*scale, bh = unitW*scale;
+    if(bw>50 && bh>26){
+      const lbl = el('text',{x:gridOriginX+bw/2,y:gridOriginY+bh/2+4,fill:'#3A2400','font-family':'IBM Plex Mono, monospace','font-size':'10.5','text-anchor':'middle','font-weight':'600'});
+      lbl.textContent = `${Math.round(unitL)}×${Math.round(unitW)}`;
+      svg.appendChild(lbl);
+    }
+  }
+
+  // strapping bands (fitas de arquear) — must wrap the actual load footprint,
+  // which can be larger than the pallet when the arrangement overhangs
+  if(strapsOn && strapCount>0 && palL>0 && palW>0){
+    const n = Math.round(strapCount);
+    const strapColor = T.strap;
+    const strapGlow = T.strapGlow;
+
+    const usedLpx = usedLmm*scale, usedWpx = usedWmm*scale;
+    const boundX0 = Math.min(padL, gridOriginX) - 4;
+    const boundX1 = Math.max(padL+drawW, gridOriginX+usedLpx) + 4;
+    const boundY0 = Math.min(padT, gridOriginY) - 4;
+    const boundY1 = Math.max(padT+drawH, gridOriginY+usedWpx) + 4;
+
+    if(strapDir==='L'){
+      // bands spaced along the length, each one crosses the full load width (vertical lines)
+      for(let i=0;i<n;i++){
+        const x = boundX0 + (boundX1-boundX0)*(i+1)/(n+1);
+        svg.appendChild(el('line',{x1:x,y1:boundY0,x2:x,y2:boundY1,stroke:strapGlow,'stroke-width':9}));
+        svg.appendChild(el('line',{x1:x,y1:boundY0,x2:x,y2:boundY1,stroke:strapColor,'stroke-width':5}));
+      }
+    } else {
+      // bands spaced along the width, each one crosses the full load length (horizontal lines)
+      for(let i=0;i<n;i++){
+        const y = boundY0 + (boundY1-boundY0)*(i+1)/(n+1);
+        svg.appendChild(el('line',{x1:boundX0,y1:y,x2:boundX1,y2:y,stroke:strapGlow,'stroke-width':9}));
+        svg.appendChild(el('line',{x1:boundX0,y1:y,x2:boundX1,y2:y,stroke:strapColor,'stroke-width':5}));
+      }
+    }
+    const strapLbl = el('text',{x:padL+drawW/2,y:Math.max(boundY1,padT+drawH+34),fill:T.caption,'font-family':'IBM Plex Mono, monospace','font-size':'10','text-anchor':'middle'});
+    strapLbl.textContent = `${n} fita${n===1?'':'s'} · sentido ${strapDir==='L'?'comprimento':'largura'}`;
+    svg.appendChild(strapLbl);
+  }
+
+  // ---- side stack view (layers) ----
+  const stackX = 460, stackW = 90;
+  const stackTop = 30, stackBottomMax = 380;
+  const stackAvailH = stackBottomMax - stackTop;
+  const hScale = maxH>0 ? stackAvailH/maxH : 0;
+
+  // max height guide line
+  const maxLineY = stackTop;
+  svg.appendChild(el('line',{x1:stackX-14,y1:maxLineY,x2:stackX+stackW+30,y2:maxLineY,stroke:T.over,'stroke-width':1,'stroke-dasharray':'3 2'}));
+  const maxLbl = el('text',{x:stackX+stackW+34,y:maxLineY+4,fill:T.over,'font-family':'IBM Plex Mono, monospace','font-size':'10'});
+  maxLbl.textContent = `máx ${maxH}mm`;
+  svg.appendChild(maxLbl);
+
+  // pallet base (wood)
+  const palHpx = palH*hScale;
+  const baseY = stackBottomMax - palHpx;
+  svg.appendChild(el('rect',{x:stackX,y:baseY,width:stackW,height:palHpx,fill:'#8A6A47',stroke:'#5C4429','stroke-width':1}));
+
+  // layers
+  const boxHval = pecaH;
+  const layerHpx = boxHval*hScale;
+  for(let i=0;i<layers;i++){
+    const y = baseY - (i+1)*layerHpx;
+    const g = el('g',{});
+    g.appendChild(el('rect',{x:stackX,y:y,width:stackW,height:Math.max(layerHpx-1.5,1),fill:'#F2A93B',stroke:'#C97F1E','stroke-width':1}));
+    svg.appendChild(g);
+  }
+
+  // total height label
+  const totalY = baseY - layers*layerHpx;
+  svg.appendChild(el('line',{x1:stackX-8,y1:totalY,x2:stackX-8,y2:stackBottomMax,stroke:T.dim,'stroke-width':1}));
+  const totalLbl = el('text',{x:stackX-12,y:(totalY+stackBottomMax)/2,fill:T.dim,'font-family':'IBM Plex Mono, monospace','font-size':'10','text-anchor':'end'});
+  totalLbl.textContent = `${Math.round(palH+layers*boxHval)}mm`;
+  svg.appendChild(totalLbl);
+
+  const stackCaption = el('text',{x:stackX+stackW/2,y:stackBottomMax+18,fill:T.caption,'font-family':'IBM Plex Mono, monospace','font-size':'10','text-anchor':'middle'});
+  stackCaption.textContent = `${layers} camada${layers===1?'':'s'}`;
+  svg.appendChild(stackCaption);
+}
+
+function renderResults(r){
+  const res = $('results');
+  const heightPct = r.maxH>0 ? (r.totalHeight/r.maxH*100) : 0;
+
+  const metrics = [
+    {label:'Peça calculada', value: `${r.pecaComprimento.toFixed(0)}×${r.pecaLargura.toFixed(0)}×${r.pecaAltura.toFixed(0)}`, sub:'compr. × larg. × alt. (mm)'},
+    {label:'Orientação usada', value: r.noFit? '—' : (r.chosen==='A'?'A (0°)':'B (90°)'), sub: manualMode ? 'arranjo digitado manualmente' : 'peça em relação ao palete'},
+    {label:'Peças / camada', value: r.boxesPerLayer, sub:'unidades por nível'},
+    {label:'Camadas', value: r.layers, sub:`limitado por altura (${heightPct.toFixed(0)}% do máx.)`},
+    {label:'Total de peças', value: r.totalBoxes, sub:'no palete completo'},
+    {label:'Aproveitamento de área', value: `${r.areaEff.toFixed(1)}%`, sub:'área da camada / área do palete', cls: r.areaEff<70?'bad':'good'},
+  ];
+
+  if(r.overL>0.5 || r.overW>0.5){
+    const parts = [];
+    if(r.overL>0.5) parts.push(`compr. ${Math.round(r.overL)}mm`);
+    if(r.overW>0.5) parts.push(`larg. ${Math.round(r.overW)}mm`);
+    metrics.push({label:'Transbordo total', value: parts.join(' / '), sub:'para fora da área do palete', cls:'bad'});
+  }
+
+  res.innerHTML = metrics.map(m => `
+    <div class="metric">
+      <div class="label">${m.label}</div>
+      <div class="value ${m.cls||''} ${String(m.value).length>6?'small':''}">${m.value}</div>
+      <div class="sub">${m.sub}</div>
+    </div>
+  `).join('');
+}
+
+// ================= 3D VIEWPORT =================
+let three = null;
+
+function init3D(){
+  const container = $('three-container');
+
+  // force the exact same width:height ratio as the top-view SVG (640:420)
+  // via JS, instead of relying on the CSS aspect-ratio property, which
+  // isn't supported in every preview/rendering context
+  function syncHeight(){
+    const targetH = Math.round(container.clientWidth * 420/640);
+    if(container.style.height !== targetH+'px') container.style.height = targetH+'px';
+  }
+  syncHeight();
+
+  const w = container.clientWidth, h = container.clientHeight;
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x12315A);
+
+  const camera = new THREE.PerspectiveCamera(40, w/h, 1, 5000);
+  camera.position.set(24, 20, 26);
+
+  const renderer = new THREE.WebGLRenderer({antialias:true, preserveDrawingBuffer:true});
+  renderer.setPixelRatio(window.devicePixelRatio || 1);
+  renderer.setSize(w, h);
+  container.innerHTML = '';
+  container.appendChild(renderer.domElement);
+
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.08;
+  controls.target.set(0, 3, 0);
+  controls.minDistance = 6;
+  controls.maxDistance = 80;
+
+  // lights
+  scene.add(new THREE.AmbientLight(0xbfd4ec, 0.65));
+  const key = new THREE.DirectionalLight(0xffffff, 0.9);
+  key.position.set(15, 25, 10);
+  scene.add(key);
+  const fill = new THREE.DirectionalLight(0xaeccff, 0.35);
+  fill.position.set(-15, 10, -10);
+  scene.add(fill);
+
+  // blueprint grid floor
+  const grid = new THREE.GridHelper(60, 30, 0x5f83ad, 0x2c4a70);
+  grid.position.y = 0;
+  scene.add(grid);
+
+  const boxesGroup = new THREE.Group();
+  scene.add(boxesGroup);
+
+  function onResize(){
+    syncHeight();
+    const cw = container.clientWidth, ch = container.clientHeight;
+    if(cw===0||ch===0) return;
+    camera.aspect = cw/ch;
+    camera.updateProjectionMatrix();
+    renderer.setSize(cw, ch);
+  }
+  new ResizeObserver(onResize).observe(container);
+  window.addEventListener('resize', onResize);
+
+  function animate(){
+    requestAnimationFrame(animate);
+    controls.update();
+    renderer.render(scene, camera);
+  }
+  animate();
+
+  three = {scene, camera, renderer, controls, boxesGroup};
+}
+
+// scale: 1 scene unit = 50mm
+const SCALE_3D = 1/50;
+
+function update3D(palL, palW, palH, unitL, unitW, boxHmm, cols, rows, layers, centerMode, strapsOn, strapCount, strapDir){
+  if(!three) return;
+  const {scene, boxesGroup} = three;
+
+  // clear previous
+  while(boxesGroup.children.length) boxesGroup.remove(boxesGroup.children[0]);
+
+  const pL = palL*SCALE_3D, pW = palW*SCALE_3D, pH = palH*SCALE_3D;
+
+  // load footprint (may exceed the pallet if the arrangement overhangs, or sit
+  // off-center if not using "Centralizar")
+  const blAll = unitL*SCALE_3D, bwAll = unitW*SCALE_3D;
+  const usedL = cols*blAll, usedW = rows*bwAll;
+  const loadX0 = centerMode ? -usedL/2 : -pL/2;
+  const loadZ0 = centerMode ? -usedW/2 : -pW/2;
+  const boundX0 = Math.min(-pL/2, loadX0);
+  const boundX1 = Math.max(pL/2, loadX0+usedL);
+  const boundZ0 = Math.min(-pW/2, loadZ0);
+  const boundZ1 = Math.max(pW/2, loadZ0+usedW);
+
+  // pallet base (wood)
+  const baseGeo = new THREE.BoxGeometry(pL, pH, pW);
+  const baseMat = new THREE.MeshStandardMaterial({color:0x8a6a47, roughness:0.9});
+  const base = new THREE.Mesh(baseGeo, baseMat);
+  base.position.set(0, pH/2, 0);
+  boxesGroup.add(base);
+  const baseEdges = new THREE.LineSegments(new THREE.EdgesGeometry(baseGeo), new THREE.LineBasicMaterial({color:0x5c4429}));
+  baseEdges.position.copy(base.position);
+  boxesGroup.add(baseEdges);
+
+  if(cols>0 && rows>0 && layers>0){
+    const bl = unitL*SCALE_3D, bw = unitW*SCALE_3D, bh = boxHmm*SCALE_3D;
+    const geo = new THREE.BoxGeometry(bl*0.97, bh*0.94, bw*0.97);
+    const mat = new THREE.MeshStandardMaterial({color:0xf2a93b, roughness:0.65, metalness:0.05});
+    const matOver = new THREE.MeshStandardMaterial({color:0xd9534f, roughness:0.6, metalness:0.05});
+    const edgeMat = new THREE.LineBasicMaterial({color:0x7a4e10});
+    const edgeMatOver = new THREE.LineBasicMaterial({color:0x7a1a17});
+    const edgeGeo = new THREE.EdgesGeometry(geo);
+
+    const usedL = cols*bl, usedW = rows*bw;
+    const startX = centerMode ? (-usedL/2 + bl/2) : (-pL/2 + bl/2);
+    const startZ = centerMode ? (-usedW/2 + bw/2) : (-pW/2 + bw/2);
+    const eps = 0.001;
+
+    for(let layer=0; layer<layers; layer++){
+      const y = pH + bh*layer + bh/2;
+      for(let r=0;r<rows;r++){
+        for(let c=0;c<cols;c++){
+          const x = startX + c*bl;
+          const z = startZ + r*bw;
+          const overhangs = (x-bl/2 < -pL/2-eps) || (x+bl/2 > pL/2+eps) || (z-bw/2 < -pW/2-eps) || (z+bw/2 > pW/2+eps);
+          const mesh = new THREE.Mesh(geo, overhangs?matOver:mat);
+          mesh.position.set(x, y, z);
+          boxesGroup.add(mesh);
+          const edges = new THREE.LineSegments(edgeGeo, overhangs?edgeMatOver:edgeMat);
+          edges.position.set(x, y, z);
+          boxesGroup.add(edges);
+        }
+      }
+    }
+  }
+
+  // recenter camera target on the middle height of the stack
+  const totalH = pH + layers*(boxHmm*SCALE_3D);
+  three.controls.target.set(0, totalH/2, 0);
+
+  // strapping bands (fitas de arquear) — thin rectangular loops around the load
+  if(strapsOn && strapCount>0 && totalH>0){
+    const n = Math.round(strapCount);
+    const strapMat = new THREE.MeshStandardMaterial({color:0x2E9E4F, roughness:0.45, metalness:0.15});
+    const thick = 0.09; // strap thickness (scene units)
+    const bandW = Math.max(0.14, Math.min(0.24, totalH*0.07)); // strap width, proportional but clamped
+
+    const addBar = (w,h,d,x,y,z) => {
+      const geo = new THREE.BoxGeometry(w,h,d);
+      const mesh = new THREE.Mesh(geo, strapMat);
+      mesh.position.set(x,y,z);
+      boxesGroup.add(mesh);
+    };
+
+    const spanX = boundX1-boundX0, spanZ = boundZ1-boundZ0;
+
+    if(strapDir==='L'){
+      // bands spaced along X (length), each forms a loop around the full Y-Z load cross-section
+      for(let i=0;i<n;i++){
+        const x = boundX0 + spanX*(i+1)/(n+1);
+        addBar(bandW, thick, spanZ+thick*2, x, totalH+thick/2, (boundZ0+boundZ1)/2);       // top
+        addBar(bandW, thick, spanZ+thick*2, x, -thick/2, (boundZ0+boundZ1)/2);             // bottom (under pallet)
+        addBar(bandW, totalH+thick*2, thick, x, totalH/2, boundZ1);      // side +Z
+        addBar(bandW, totalH+thick*2, thick, x, totalH/2, boundZ0);      // side -Z
+      }
+    } else {
+      // bands spaced along Z (width), each forms a loop around the full X-Y load cross-section
+      for(let i=0;i<n;i++){
+        const z = boundZ0 + spanZ*(i+1)/(n+1);
+        addBar(spanX+thick*2, thick, bandW, (boundX0+boundX1)/2, totalH+thick/2, z);       // top
+        addBar(spanX+thick*2, thick, bandW, (boundX0+boundX1)/2, -thick/2, z);             // bottom (under pallet)
+        addBar(thick, totalH+thick*2, bandW, boundX1, totalH/2, z);      // side +X
+        addBar(thick, totalH+thick*2, bandW, boundX0, totalH/2, z);      // side -X
+      }
+    }
+  }
+}
+
+window.addEventListener('load', () => {
+  init3D();
+  calc();
+});
+
+// ================= EXPORT AS PNG =================
+function downloadDataUrl(dataUrl, filename){
+  const a = document.createElement('a');
+  a.href = dataUrl;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
+function exportTopView(){
+  const svgEl = $('svgTop');
+
+  // render a white-background/dark-ink version just for the export snapshot,
+  // then restore the on-screen dark blueprint view
+  drawDiagram(...lastDiagramArgs, true);
+
+  // standalone SVG images need explicit width/height/xmlns to rasterize
+  // reliably across browsers — set temporarily on the live element
+  const vbAttr = (svgEl.getAttribute('viewBox') || '0 0 640 420').split(/\s+/).map(Number);
+  const vbW = vbAttr[2] || 640, vbH = vbAttr[3] || 420;
+  svgEl.setAttribute('width', vbW);
+  svgEl.setAttribute('height', vbH);
+  svgEl.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+
+  const serializer = new XMLSerializer();
+  const svgStr = serializer.serializeToString(svgEl);
+
+  svgEl.removeAttribute('width');
+  svgEl.removeAttribute('height');
+  drawDiagram(...lastDiagramArgs, false);
+
+  // data: URI instead of blob: URL — works in more restricted/sandboxed
+  // browser contexts and needs no manual object-URL cleanup
+  const dataUri = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgStr);
+
+  const finishAsSvg = () => downloadDataUrl(dataUri, 'paletizacao_vista_superior.svg');
+
+  const img = new Image();
+  img.onload = function(){
+    try{
+      const scaleFactor = 4;
+      const w = vbW * scaleFactor, h = vbH * scaleFactor;
+      const canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0,0,w,h);
+      ctx.drawImage(img,0,0,w,h);
+      const pngUrl = canvas.toDataURL('image/png');
+      downloadDataUrl(pngUrl, 'paletizacao_vista_superior.png');
+    }catch(err){
+      // canvas rasterization blocked in this browser/context — fall back
+      // to downloading the vector SVG directly, which always works
+      finishAsSvg();
+    }
+  };
+  img.onerror = finishAsSvg;
+  img.src = dataUri;
+}
+
+function export3D(){
+  if(!three) return;
+  const { renderer, camera, scene, boxesGroup } = three;
+  const container = $('three-container');
+
+  // temporarily render at a much higher resolution for a crisper export,
+  // then restore the on-screen size/aspect afterward
+  const exportScale = 3;
+  const cw = container.clientWidth, ch = container.clientHeight;
+  const prevPixelRatio = renderer.getPixelRatio();
+  const prevAspect = camera.aspect;
+  const prevBg = scene.background;
+
+  renderer.setPixelRatio(1);
+  renderer.setSize(cw*exportScale, ch*exportScale, false);
+  scene.background = new THREE.Color(0xFFFFFF);
+  renderer.render(scene, camera);
+  const dataUrl = renderer.domElement.toDataURL('image/png');
+
+  // restore
+  scene.background = prevBg;
+  renderer.setPixelRatio(prevPixelRatio);
+  renderer.setSize(cw, ch, false);
+  camera.aspect = prevAspect;
+  camera.updateProjectionMatrix();
+  renderer.render(scene, camera);
+
+  downloadDataUrl(dataUrl, 'paletizacao_3d.png');
+}
+
+$('btnExportTop').addEventListener('click', exportTopView);
+$('btnExport3D').addEventListener('click', export3D);
+
+if('serviceWorker' in navigator){
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
